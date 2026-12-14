@@ -939,7 +939,8 @@ impl SteelThread {
     }
 
     pub fn insert_binding(&mut self, idx: usize, value: SteelVal) {
-        let _ = self.enter_safepoint(|thread| thread.heap.lock_arc());
+        // Hold the heap for the whole global write, as in VmCore::handle_set.
+        let _heap = self.enter_safepoint(|thread| thread.heap.lock_arc());
 
         #[cfg(feature = "sync")]
         self.with_locked_env(move |_, env| {
@@ -4113,7 +4114,10 @@ impl<'a> VmCore<'a> {
     // get in place mutation.
     // Basically a `MoveReadGlobal`
     fn handle_set(&mut self, index: usize) -> Result<()> {
-        let _ = self.thread.enter_safepoint(|thread| thread.heap.lock_arc());
+        // Hold the heap for the whole global write. A thread waiting here is
+        // at a safepoint, so a concurrent writer that already stopped the
+        // world sees it parked instead of waiting on the synchronizer.
+        let _heap = self.thread.enter_safepoint(|thread| thread.heap.lock_arc());
         let value_to_assign = self.thread.stack.pop().unwrap();
 
         let value = if self.thread.safepoints_enabled {
@@ -4619,8 +4623,8 @@ impl<'a> VmCore<'a> {
 
     // #[inline(always)]
     fn handle_bind(&mut self, payload_size: usize) {
-        // Guard against the heap
-        let _ = self.thread.enter_safepoint(|thread| thread.heap.lock_arc());
+        // Hold the heap for the whole global write, as in handle_set.
+        let _heap = self.thread.enter_safepoint(|thread| thread.heap.lock_arc());
 
         let value = self.thread.stack.pop().unwrap();
 

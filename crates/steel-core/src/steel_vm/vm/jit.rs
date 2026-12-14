@@ -140,6 +140,8 @@ pub(crate) fn jit_compile_two(ctx: &mut VmCore, args: &[SteelVal]) -> Option<Res
     }
 
     if let Some((index, value_to_assign)) = value_to_assign {
+        // Hold the heap for the whole global write, as in VmCore::handle_set.
+        let _heap = ctx.thread.enter_safepoint(|thread| thread.heap.lock_arc());
         ctx.thread
             .with_locked_env(|_, env| env.set_idx(index, value_to_assign));
     }
@@ -317,6 +319,8 @@ fn set_handler_c(ctx: *mut VmCore, index: usize, value_to_assign: SteelVal) -> S
     let value = if this.thread.safepoints_enabled {
         #[cfg(feature = "sync")]
         {
+            // Hold the heap for the whole global write, as in VmCore::handle_set.
+            let _heap = this.thread.enter_safepoint(|thread| thread.heap.lock_arc());
             this.thread
                 .with_locked_env(|_, env| env.set_idx(index, value_to_assign))
         }

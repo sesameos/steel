@@ -2166,7 +2166,8 @@ impl Engine {
     pub fn update_value(&mut self, name: &str, value: SteelVal) -> Option<&mut Self> {
         let idx = self.virtual_machine.compiler.read().get_idx(name)?;
 
-        let _ = self
+        // Hold the heap for the whole global write, as in VmCore::handle_set.
+        let _heap = self
             .virtual_machine
             .enter_safepoint(|thread| thread.heap.lock_arc());
 

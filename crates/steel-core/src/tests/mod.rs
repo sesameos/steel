@@ -92,7 +92,8 @@ macro_rules! test_harness_failure {
 
 test_harness_success_sync! {
     native_threads,
-    gc_deadlock
+    gc_deadlock,
+    concurrent_global_writes
 }
 
 test_harness_success! {
